@@ -43,15 +43,21 @@ export const brandingSchema = z.object({
     .refine((v) => v === null || HOST_RE.test(v), "domínio inválido (ex.: painel.suaempresa.com.br)"),
 });
 
+/** Endereços do painel em APP_PUBLIC_HOST, separados por vírgula (ex.: "app.feitoriatech.com.br, app.1-2-3-4.sslip.io"). */
+export function publicHosts(): string[] {
+  return [...new Set((process.env.APP_PUBLIC_HOST ?? "").split(",").map(normalizeHost).filter(Boolean))];
+}
+
+/** Endereço principal do painel: o primeiro de APP_PUBLIC_HOST. É o alvo do CNAME dos clientes. */
 export function publicHost() {
-  return normalizeHost(process.env.APP_PUBLIC_HOST) || null;
+  return publicHosts()[0] ?? null;
 }
 
 export async function updateBranding(session: Session, input: unknown) {
   requireAdmin(session);
   const data = brandingSchema.parse(input);
   const current = await prisma.company.findUniqueOrThrow({ where: { id: session.companyId } });
-  if (data.customDomain && data.customDomain === publicHost()) {
+  if (data.customDomain && publicHosts().includes(data.customDomain)) {
     throw new z.ZodError([{ code: "custom", path: ["customDomain"], message: "esse é o endereço principal do servidor", input: data.customDomain }]);
   }
   const domainChanged = data.customDomain !== undefined && data.customDomain !== current.customDomain;
@@ -115,7 +121,7 @@ export async function verifyDomain(session: Session): Promise<DomainCheck> {
 /** Empresa dona de um domínio verificado (login e marca no painel). */
 export async function companyByHost(hostHeader: string | null | undefined) {
   const host = normalizeHost(hostHeader);
-  if (!host || host === publicHost()) return null;
+  if (!host || publicHosts().includes(host)) return null;
   return prisma.company.findFirst({ where: { customDomain: host, domainVerifiedAt: { not: null } } });
 }
 
@@ -123,6 +129,6 @@ export async function companyByHost(hostHeader: string | null | undefined) {
 export async function isAllowedDomain(domain: string | null) {
   const host = normalizeHost(domain);
   if (!host) return false;
-  if (host === publicHost()) return true;
+  if (publicHosts().includes(host)) return true;
   return (await prisma.company.count({ where: { customDomain: host, domainVerifiedAt: { not: null } } })) > 0;
 }
