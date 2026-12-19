@@ -65,7 +65,10 @@ O app aplica as migrações sozinho ao subir. Dentro do Docker, `DATABASE_URL`, 
 `WAHA_WEBHOOK_URL` já apontam para os outros containers (ver `docker-compose.yml`).
 
 Proxy reverso com Caddy (HTTPS automático, inclusive para os domínios próprios dos clientes), em
-`/etc/caddy/Caddyfile`. No `.env`, `APP_PUBLIC_HOST="app.seudominio.com.br"` e `APP_PUBLIC_IP` com o IP da VPS:
+`/etc/caddy/Caddyfile`. No `.env`, `APP_PUBLIC_HOST="app.seudominio.com.br"` e `APP_PUBLIC_IP` com o IP da VPS.
+`APP_PUBLIC_HOST` aceita mais de um nome separado por vírgula (ex.: `"app.feitoriatech.com.br, app.163-176-180-136.sslip.io"`);
+o primeiro é o principal, mostrado aos clientes como destino do CNAME. A Feitoria usa o site em
+https://feitoriatech.com.br e o painel em https://app.feitoriatech.com.br (os endereços sslip.io continuam valendo):
 
 ```
 {

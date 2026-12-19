@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { assertPublicUrl, callEndpoint, fillBody, fillUrl, jsonPath } from "@/lib/integrations/http-endpoint";
 import { setProviderOverride } from "@/lib/llm";
 import type { Session } from "@/lib/auth";
-import { checkDomain, companyByHost, isAllowedDomain, updateBranding } from "@/lib/services/branding";
+import { checkDomain, companyByHost, isAllowedDomain, publicHost, publicHosts, updateBranding } from "@/lib/services/branding";
 import { createEndpoint } from "@/lib/services/endpoints";
 import { addDefaultCases, evaluate, runSuite } from "@/lib/services/qa";
 import { ScriptedProvider, callTool, conversationOf, lastAgentText, reply, say, seed, toolResults } from "./helpers";
@@ -180,6 +180,20 @@ describe("Domínio personalizado", () => {
     expect((await checkDomain("painel.drywash.com.br", resolver)).ok).toBe(true);
     expect((await checkDomain("x.com.br", resolver)).ok).toBe(true);
     expect((await checkDomain("y.com.br", resolver)).ok).toBe(false);
+  });
+
+  it("aceita vários endereços do painel em APP_PUBLIC_HOST; o primeiro é o principal", async () => {
+    process.env.APP_PUBLIC_HOST = "app.plataforma.com, App.1-2-3-4.sslip.io/";
+    process.env.APP_PUBLIC_IP = "";
+    expect(publicHost()).toBe("app.plataforma.com");
+    expect(publicHosts()).toEqual(["app.plataforma.com", "app.1-2-3-4.sslip.io"]);
+    expect(await isAllowedDomain("app.1-2-3-4.sslip.io")).toBe(true);
+    expect(await companyByHost("app.1-2-3-4.sslip.io")).toBeNull();
+    const resolver = dns({ "app.plataforma.com": { a: ["203.0.113.5"] }, "painel.x.com.br": { cname: ["app.plataforma.com."] } });
+    const res = await checkDomain("painel.x.com.br", resolver);
+    expect(res.ok).toBe(true);
+    expect(res.expected.cname).toBe("app.plataforma.com");
+    process.env.APP_PUBLIC_HOST = "app.plataforma.com";
   });
 
   it("normaliza, impede duplicado e só libera HTTPS e marca depois de verificado", async () => {
